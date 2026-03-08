@@ -3,18 +3,23 @@ import { stages } from '../data/maps';
 import type { StageDef } from '../data/maps';
 import type { MapEntity } from '../types/MapEntity.type';
 
+export interface MarbleState {
+  id: string;
+  name: string;
+  color: string;
+  body: pl.Body;
+}
+
 export class GameEngine {
   public world: pl.World;
   private SCALE = 30; 
-  public marbleBody: pl.Body | null = null;
+  public marbles: MarbleState[] = [];
   public entities: pl.Body[] = [];
   private currentStage: StageDef = stages[0];
-  
-  // 최대 속도 제한 (너무 빠르면 벽을 뚫거나 통제가 안 됨)
   private MAX_VELOCITY = 25; 
 
   constructor() {
-    this.world = new pl.World(pl.Vec2(0, 12)); // 중력은 약간 높여서 묵직하게
+    this.world = new pl.World(pl.Vec2(0, 12));
     this.loadStage(this.currentStage);
   }
 
@@ -22,7 +27,6 @@ export class GameEngine {
     this.currentStage = stage;
     this.entities.forEach(body => this.world.destroyBody(body));
     this.entities = [];
-
     if (!stage.entities) return;
     stage.entities.forEach((entity) => {
       try { this.createEntity(entity); } catch (e) { console.error(e); }
@@ -54,50 +58,65 @@ export class GameEngine {
     this.entities.push(body);
   }
 
-  public spawnMarble(pixelX: number, pixelY: number) {
-    if (this.marbleBody) this.world.destroyBody(this.marbleBody);
+  public clearMarbles() {
+    this.marbles.forEach(m => this.world.destroyBody(m.body));
+    this.marbles = [];
+  }
 
-    this.marbleBody = this.world.createDynamicBody(pl.Vec2(pixelX / this.SCALE, pixelY / this.SCALE));
-    this.marbleBody.createFixture(new pl.CircleShape(0.25), {
+  public spawnMarble(name: string, color: string, pixelX: number, pixelY: number) {
+    const body = this.world.createDynamicBody(pl.Vec2(pixelX / this.SCALE, pixelY / this.SCALE));
+    body.createFixture(new pl.CircleShape(0.25), {
       density: 1.0, restitution: 0.5, friction: 0.1
     });
+    body.setLinearDamping(0.3);
+    body.setAngularDamping(0.3);
 
-    // 공기 저항 상향 (속도 급상승 방지)
-    this.marbleBody.setLinearDamping(0.3);
-    this.marbleBody.setAngularDamping(0.3);
+    this.marbles.push({
+      id: Math.random().toString(36).substr(2, 9),
+      name,
+      color,
+      body
+    });
   }
 
   public update() {
     this.world.step(1 / 60);
 
-    // [속도 제한 로직 추가]
-    if (this.marbleBody) {
-      const velocity = this.marbleBody.getLinearVelocity();
+    this.marbles.forEach(m => {
+      const velocity = m.body.getLinearVelocity();
       const speed = velocity.length();
       if (speed > this.MAX_VELOCITY) {
         velocity.normalize();
         velocity.mul(this.MAX_VELOCITY);
-        this.marbleBody.setLinearVelocity(velocity);
+        m.body.setLinearVelocity(velocity);
       }
-    }
+    });
   }
 
-  public isGoalReached(): boolean {
-    if (!this.marbleBody) return false;
-    return this.marbleBody.getPosition().y >= this.currentStage.goalY;
+  public getWinner(): MarbleState | null {
+    for (const marble of this.marbles) {
+      if (marble.body.getPosition().y >= this.currentStage.goalY) {
+        return marble;
+      }
+    }
+    return null;
   }
 
   public reset() {
-    if (this.marbleBody) {
-      this.world.destroyBody(this.marbleBody);
-      this.marbleBody = null;
-    }
-    this.loadStage(this.currentStage);
+    this.clearMarbles();
   }
 
-  public getMarblePos() {
-    if (!this.marbleBody) return null;
-    const pos = this.marbleBody.getPosition();
-    return { x: pos.x * this.SCALE, y: pos.y * this.SCALE, angle: this.marbleBody.getAngle() };
+  public getMarblesData() {
+    return this.marbles.map(m => {
+      const pos = m.body.getPosition();
+      return {
+        id: m.id,
+        name: m.name,
+        color: m.color,
+        x: pos.x * this.SCALE,
+        y: pos.y * this.SCALE,
+        angle: m.body.getAngle()
+      };
+    });
   }
 }
