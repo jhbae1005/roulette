@@ -1,23 +1,28 @@
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { GameCanvas } from './components/GameCanvas';
+import { DisplayWait } from './components/DisplayWait';
+import { DisplayMain } from './components/DisplayMain';
 
 function App() {
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen bg-gray-900 text-white p-4 font-sans">
-      <header className="mb-8 text-center">
-        <h1 className="text-5xl font-extrabold tracking-tight bg-gradient-to-r from-blue-400 to-purple-500 bg-clip-text text-transparent">
-          Roulette v2
-        </h1>
-        <p className="mt-2 text-gray-400">React + Planck.js Physics Engine Prototype</p>
-      </header>
+    <BrowserRouter>
+      <div className="min-h-screen bg-gray-900 text-white font-sans overflow-hidden text-center">
+        <Routes>
+          {/* 1. 중계용 디스플레이 메인 */}
+          <Route path="/display" element={<DisplayMain />} />
+          
+          {/* 1-1. 대기 화면 */}
+          <Route path="/display/wait" element={<DisplayWait />} />
+          
+          {/* 1-2. 추첨 진행 화면 (기존 룰렛 로직 그대로) */}
+          <Route path="/display/draw" element={<GameCanvas />} />
 
-      <main className="w-full max-w-2xl">
-        <GameCanvas />
-      </main>
-
-      <footer className="mt-12 text-gray-500 text-sm italic">
-        디자인팀의 Figma를 기다리고 있습니다...
-      </footer>
-    </div>
+          {/* 기본 경로 설정 */}
+          <Route path="/" element={<Navigate to="/display/wait" replace />} />
+          <Route path="*" element={<Navigate to="/display/wait" replace />} />
+        </Routes>
+      </div>
+    </BrowserRouter>
   );
 }
 

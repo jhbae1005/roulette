@@ -11,7 +11,11 @@ interface Participant {
   count: number;
 }
 
-export const GameCanvas: React.FC = () => {
+interface GameCanvasProps {
+  initialMode?: 'wait' | 'draw';
+}
+
+export const GameCanvas: React.FC<GameCanvasProps> = ({ initialMode }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<GameEngine>(new GameEngine());
   
@@ -19,7 +23,9 @@ export const GameCanvas: React.FC = () => {
   const [displayCameraY, setDisplayCameraY] = useState(0);
   const [winner, setWinner] = useState<MarbleState | null>(null);
   const [isGameOver, setIsGameOver] = useState(false);
-  const [isStarted, setIsStarted] = useState(false);
+  
+  // URL 경로(initialMode)에 따라 초기 시작 여부 결정
+  const [isStarted, setIsStarted] = useState(initialMode === 'draw');
 
   const [participants, setParticipants] = useState<Participant[]>([
     { id: '1', name: 'Player 1', count: 1 },
@@ -31,24 +37,22 @@ export const GameCanvas: React.FC = () => {
   const currentStage: StageDef = stages[0]; 
   const SCALE = 30;
 
-  // 구슬들을 초기화하고 다시 배치하는 함수
   const syncMarblesWithParticipants = useCallback(() => {
-    if (isStarted) return; 
+    if (isStarted && !isGameOver) return; 
 
     engineRef.current.clearMarbles();
     participants.forEach((p, idx) => {
       const color = `hsl(${(idx * 137.5) % 360}, 70%, 60%)`;
       for (let i = 0; i < p.count; i++) {
-        // [수정] 맵 입구 중앙(x=13) 근처로 더 조밀하게 모음
-        const startX = 13 + (Math.random() * 2 - 1); // 12 ~ 14 사이
-        const startY = 3 + (i * 1.2); // 간격을 1.5에서 1.2로 줄여 더 촘촘하게
+        const startX = 13 + (Math.random() * 2 - 1); 
+        const startY = 3 + (i * 1.2); 
         engineRef.current.spawnMarble(p.name, color, startX * SCALE, startY * SCALE);
       }
     });
     
     cameraYRef.current = 0;
     setDisplayCameraY(0);
-  }, [participants, isStarted]);
+  }, [participants, isStarted, isGameOver]);
 
   useEffect(() => {
     syncMarblesWithParticipants();
@@ -86,7 +90,6 @@ export const GameCanvas: React.FC = () => {
       ctx.save();
       ctx.translate(0, -cameraYRef.current);
 
-      // 맵 그리기
       currentStage.entities?.forEach((entity: MapEntity) => {
         ctx.save();
         ctx.translate(entity.position.x * SCALE, entity.position.y * SCALE);
@@ -112,7 +115,6 @@ export const GameCanvas: React.FC = () => {
         ctx.restore();
       });
 
-      // 구슬들 그리기
       marbles.forEach(m => {
         ctx.save();
         ctx.beginPath();
@@ -122,7 +124,6 @@ export const GameCanvas: React.FC = () => {
         ctx.strokeStyle = 'white';
         ctx.lineWidth = 1.5;
         ctx.stroke();
-        
         ctx.fillStyle = 'white';
         ctx.font = 'bold 10px sans-serif';
         ctx.textAlign = 'center';
